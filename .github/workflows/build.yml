@@ -33,7 +33,11 @@ jobs:
             rm -rf "$dir"; mkdir -p "$dir"
             git -C "$dir" init -q
             git -C "$dir" remote add origin "$url"
-            git -C "$dir" fetch -q --depth 1 origin "$sha"
+            for i in 1 2 3; do
+            git -C "$dir" fetch --depth 1 origin "$sha" && break
+              echo "fetch $url attempt $i failed, retrying..."
+              sleep 5
+          done
             git -C "$dir" checkout -q FETCH_HEAD
             ls "$dir" | head -3
           }
