@@ -30,15 +30,13 @@ jobs:
         run: |
           fetch_sub() {
             dir="Telegram-Android/$1"; url="$2"; sha="$3"
-            rm -rf "$dir"; mkdir -p "$dir"
-            git -C "$dir" init -q
-            git -C "$dir" remote add origin "$url"
             for i in 1 2 3; do
-            git -C "$dir" fetch --depth 1 origin "$sha" && break
-              echo "fetch $url attempt $i failed, retrying..."
+            rm -rf "$dir"
+              if git clone -q "$url" "$dir" && git -C "$dir" checkout -q "$sha"; then break; fi
+              echo "clone $url attempt $i failed, retrying..."
               sleep 5
+              if [ "$i" = 3 ]; then echo "giving up on $url" >&2; exit 1; fi
           done
-            git -C "$dir" checkout -q FETCH_HEAD
             ls "$dir" | head -3
           }
           fetch_sub TMessagesProj_Modules/jlatexmath https://github.com/dkaraush/jlatexmath-android.git 7f5bf74af829081093b01155dbdd85acd2ee7c90
