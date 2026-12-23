@@ -1,0 +1,68 @@
+name: Build XJ.LHgram arm64 APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android/sdk/ndk/26* /opt/ghc
+          df -h
+
+      - name: Download source parts from release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p parts
+          gh release download v0.1-source --repo ${{ github.repository }} --pattern 'XJ.LHgram-source.tar.zst.part*' --dir parts
+          ls -lh parts
+          cat parts/XJ.LHgram-source.tar.zst.part* > XJ.LHgram-source.tar.zst
+          tar --zstd -xf XJ.LHgram-source.tar.zst
+          ls Telegram-Android
+
+      - name: Fill API credentials from secrets
+        env:
+          TG_APP_ID: ${{ secrets.TG_APP_ID }}
+          TG_APP_HASH: ${{ secrets.TG_APP_HASH }}
+        run: |
+          if [ -z "$TG_APP_ID" ] || [ -z "$TG_APP_HASH" ]; then
+            echo "Missing TG_APP_ID / TG_APP_HASH secrets" >&2
+            exit 1
+          fi
+          BV=Telegram-Android/TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java
+          sed -i "s/public static int APP_ID = [0-9]*;/public static int APP_ID = $TG_APP_ID;/" "$BV"
+          sed -i "s/public static String APP_HASH = \"[^\"]*\";/public static String APP_HASH = \"$TG_APP_HASH\";/" "$BV"
+          grep -n 'APP_ID\|APP_HASH' "$BV" | head -2 | sed 's/=.*/= ***/'
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android SDK components
+        run: |
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null || true
+          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager \
+            'platforms;android-36' 'build-tools;36.0.0' \
+            'ndk;27.2.12479018' 'cmake;3.22.1'
+
+      - name: Build arm64 debug APK
+        working-directory: Telegram-Android
+        run: |
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          ./gradlew :TMessagesProj_AppStandalone:assembleAfatDebug --max-workers=4 -Dorg.gradle.jvmargs=-Xmx6g
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: XJ.LHgram-arm64-debug-apk
+          path: Telegram-Android/TMessagesProj_AppStandalone/build/outputs/apk/**/*.apk
+          if-no-files-found: error
