@@ -39,7 +39,19 @@ jobs:
           }
           fetch_sub TMessagesProj_Modules/jlatexmath https://github.com/dkaraush/jlatexmath-android.git 7f5bf74af829081093b01155dbdd85acd2ee7c90
           fetch_sub TMessagesProj/jni/wallet-engine https://github.com/dkaraush/wallet-engine.git 5c65e47cb8d68727c20d89382d0bc51292486b9a
-          fetch_sub TMessagesProj/jni/third_party/sframe https://github.com/cisco/sframe 6a37f061f4eda0c6594c91ecf99b5ff498c8c124
+          fetch_sub TMessagesProj/jni/third_party/sframe https://github.com/cisco/sframe 6a37f061f4eda0c6594c9ecf99b5ff498c8c124
+
+      - name: Patch LaunchActivity splash annotation
+        run: |
+          python3 - <<'PYEOF'
+          import pathlib
+          p = pathlib.Path("Telegram-Android/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java")
+          s = p.read_text()
+          s = s.replace("    @Override\n    // XJ.LHgram splash:", "    // XJ.LHgram splash:", 1)
+          s = s.replace("\n    protected void onCreate(Bundle savedInstanceState) {", "\n    @Override\n    protected void onCreate(Bundle savedInstanceState) {", 1)
+          p.write_text(s)
+          PYEOF
+          grep -n -B1 "private void showRikkaSplash" Telegram-Android/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
 
       - name: Fill API credentials from secrets
         env:
