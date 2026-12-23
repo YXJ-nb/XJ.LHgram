@@ -41,7 +41,7 @@ jobs:
           }
           fetch_sub TMessagesProj_Modules/jlatexmath https://github.com/dkaraush/jlatexmath-android.git 7f5bf74af829081093b01155dbdd85acd2ee7c90
           fetch_sub TMessagesProj/jni/wallet-engine https://github.com/dkaraush/wallet-engine.git 5c65e47cb8d68727c20d89382d0bc51292486b9a
-          fetch_sub TMessagesProj/jni/third_party/sframe https://github.com/cisco/sframe 6a37f061f4eda0c6594c9ecf99b5ff498c8c124
+          fetch_sub TMessagesProj/jni/third_party/sframe https://github.com/cisco/sframe 6a37f061f4eda0c6594c91ecf99b5ff498c8c124
 
       - name: Patch LaunchActivity splash annotation
         run: |
