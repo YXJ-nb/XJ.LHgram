@@ -26,24 +26,25 @@ jobs:
           cat parts/XJ.LHgram-source.tar.zst.part* > XJ.LHgram-source.tar.zst
           tar --zstd -xf XJ.LHgram-source.tar.zst
           ls Telegram-Android
+
       - name: Fetch missing submodules
         run: |
           fetch_sub() {
             dir="Telegram-Android/$1"; url="$2"; sha="$3"
             for i in 1 2 3; do
-            rm -rf "$dir"
+              rm -rf "$dir"
               if git clone -q "$url" "$dir" && git -C "$dir" checkout -q "$sha"; then break; fi
               echo "clone $url attempt $i failed, retrying..."
               sleep 5
               if [ "$i" = 3 ]; then echo "giving up on $url" >&2; exit 1; fi
-          done
+            done
             ls "$dir" | head -3
           }
           fetch_sub TMessagesProj_Modules/jlatexmath https://github.com/dkaraush/jlatexmath-android.git 7f5bf74af829081093b01155dbdd85acd2ee7c90
           fetch_sub TMessagesProj/jni/wallet-engine https://github.com/dkaraush/wallet-engine.git 5c65e47cb8d68727c20d89382d0bc51292486b9a
           fetch_sub TMessagesProj/jni/third_party/sframe https://github.com/cisco/sframe 6a37f061f4eda0c6594c91ecf99b5ff498c8c124
 
-      - name: Patch LaunchActivity splash annotation
+      - name: Patch splash (annotation, z-order, system splash icon)
         run: |
           python3 - <<'PYEOF'
           import pathlib
@@ -51,9 +52,25 @@ jobs:
           s = p.read_text()
           s = s.replace("    @Override\n    // XJ.LHgram splash:", "    // XJ.LHgram splash:", 1)
           s = s.replace("\n    protected void onCreate(Bundle savedInstanceState) {", "\n    @Override\n    protected void onCreate(Bundle savedInstanceState) {", 1)
+          old = "            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));\n\n        sprite.post(() -> {"
+          new = "            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));\n        splash.setElevation(dp(100));\n\n        sprite.post(() -> {\n            splash.bringToFront();"
+          assert old in s, "splash addView anchor not found"
+          s = s.replace(old, new, 1)
           p.write_text(s)
+          for rel in ["values-night/styles.xml", "values-v31/styles.xml"]:
+              q = pathlib.Path("Telegram-Android/TMessagesProj/src/main/res") / rel
+              t = q.read_text()
+              assert "@drawable/tg_splash_320" in t, rel
+              t = t.replace("@drawable/tg_splash_320", "@mipmap/ic_launcher")
+              t = t.replace('<item name="android:windowSplashScreenBackground">#1f2732</item>',
+                            '<item name="android:windowSplashScreenBackground">#0B1026</item>')
+              t = t.replace('<item name="android:windowSplashScreenBackground">?android:windowBackground</item>',
+                            '<item name="android:windowSplashScreenBackground">#0B1026</item>')
+              q.write_text(t)
+          print("splash patches applied")
           PYEOF
           grep -n -B1 "private void showRikkaSplash" Telegram-Android/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
+          grep -rn windowSplashScreen Telegram-Android/TMessagesProj/src/main/res/values-night/styles.xml Telegram-Android/TMessagesProj/src/main/res/values-v31/styles.xml
 
       - name: Fill API credentials from secrets
         env:
